@@ -47,6 +47,7 @@ pytest
 │   ├── data_validator.py    # required columns and target values
 │   └── data_processor.py    # cleaning and feature columns
 ├── data/raw/                # the UCI dataset
+├── reports/                 # readable model output (from train_model.py)
 ├── scripts/
 │   └── train_model.py
 ├── fixtures/sample_encounters.csv   # FAKE 60-row sample for tests only
@@ -82,6 +83,7 @@ pytest
 - Baseline: logistic regression with one-hot encoded categoricals and scaled numeric features, `class_weight="balanced"` (only ~9% of patients are readmitted within 30 days).
 - First run on the real data: cleaning keeps **69,987** of 101,766 encounters, 30-day readmission rate **9.0%**, baseline test **ROC AUC 0.648**.
 - Evaluated with ROC AUC on a stratified 80/20 split. Accuracy is misleading here because predicting "no" for everyone gets ~91%.
+- `models/risk_model.joblib` is binary. `train_model.py` also writes readable copies to `reports/`: `model_coefficients.csv` (every feature's weight and odds ratio, most important first) and `model_summary.json` (scores and settings).
 - Risk levels (`low` / `medium` / `high`) use placeholder cutoffs of 0.4 and 0.6.
 
 ## Plan / TODO
