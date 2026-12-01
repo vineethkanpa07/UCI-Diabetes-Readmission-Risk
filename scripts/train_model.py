@@ -1,6 +1,6 @@
 """Clean the raw data, load it into SQLite, and train the risk model.
 
-Run from the repo root after scripts/download_data.py:
+Run from the repo root:
     python scripts/train_model.py
 """
 import json

@@ -8,7 +8,7 @@ logger = logging.getLogger(__name__)
 DROP_COLUMNS = ["weight", "payer_code"]
 
 # discharge_disposition_id values for expired or hospice patients.
-# they can't be readmitted, so they are removed (see IDs_mapping.csv)
+# they can't be readmitted, so they are removed (see IDS_mapping.csv)
 EXPIRED_OR_HOSPICE = [11, 13, 14, 19, 20, 21]
 
 
