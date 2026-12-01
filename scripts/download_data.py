@@ -1,5 +1,8 @@
 """Download the UCI "Diabetes 130-US Hospitals" dataset into data/raw/.
 
+The CSVs are already committed to the repo, so this is only needed if they
+are missing (e.g. someone deleted data/raw/).
+
 Run from the repo root:
     python scripts/download_data.py
 """
@@ -10,8 +13,10 @@ import zipfile
 from pathlib import Path
 
 URL = "https://archive.ics.uci.edu/static/public/296/diabetes+130-us+hospitals+for+years+1999-2008.zip"
-RAW_DIR = Path("data/raw")
-FILES = ["diabetic_data.csv", "IDs_mapping.csv"]
+# paths are relative to the repo root, so the script works from any folder
+RAW_DIR = Path(__file__).resolve().parent.parent / "data" / "raw"
+# note: the zip spells it "IDS_mapping.csv" (capital S)
+FILES = ["diabetic_data.csv", "IDS_mapping.csv"]
 
 
 def main():

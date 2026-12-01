@@ -1,10 +1,11 @@
 import logging
+from pathlib import Path
 
 import pandas as pd
 
 logger = logging.getLogger(__name__)
 
-RAW_CSV = "data/raw/diabetic_data.csv"
+RAW_CSV = Path(__file__).resolve().parent.parent / "data" / "raw" / "diabetic_data.csv"
 
 
 def load_raw(filepath=RAW_CSV):

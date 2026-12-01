@@ -6,7 +6,7 @@ from typing import Optional
 import pandas as pd
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 
-from data_pipeline import clean_data, create_cleaning_report, validate_dataframe
+from data_pipeline import create_cleaning_report, process_data, validate_dataframe
 from src import (
     FEATURES,
     CohortCache,
@@ -61,8 +61,8 @@ async def upload_data(file: UploadFile = File(...)):
         raise HTTPException(status_code=400, detail="The file could not be read as CSV")
 
     try:
-        validate_dataframe(df)
-        cleaned = clean_data(df)
+        valid = validate_dataframe(df)
+        cleaned = process_data(valid)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 

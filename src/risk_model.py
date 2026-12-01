@@ -49,11 +49,15 @@ def prepare(df):
 
 
 def train(df, model_path=MODEL_PATH):
-    X = prepare(df)
-    y = df[TARGET]
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42, stratify=y
-    )
+    if "split" in df.columns:
+        # use the split saved by scripts/build_db.py so evaluation uses the same test patients
+        train_df, test_df = df[df["split"] == "train"], df[df["split"] == "test"]
+    else:
+        train_df, test_df = train_test_split(
+            df, test_size=0.2, random_state=42, stratify=df[TARGET]
+        )
+    X_train, y_train = prepare(train_df), train_df[TARGET]
+    X_test, y_test = prepare(test_df), test_df[TARGET]
     pipeline = build_pipeline()
     pipeline.fit(X_train, y_train)
     auc = roc_auc_score(y_test, pipeline.predict_proba(X_test)[:, 1])

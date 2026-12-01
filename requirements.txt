@@ -1,9 +1,10 @@
-fastapi
-uvicorn
-python-multipart
-pandas
-scikit-learn
-joblib
-fakeredis
-pytest
-httpx
+# Tested with Python 3.13 (pandas 3 needs Python 3.11+)
+fastapi==0.165.0
+uvicorn==0.55.0
+python-multipart==0.0.34
+pandas==3.1.2
+scikit-learn==1.9.1
+joblib==1.6.0
+fakeredis==2.41.0
+pytest==9.2.0
+httpx==0.29.0

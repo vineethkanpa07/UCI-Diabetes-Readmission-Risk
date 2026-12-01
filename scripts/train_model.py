@@ -1,6 +1,6 @@
-"""Clean the raw data, load it into SQLite, and train the risk model.
+"""Train the risk model from the encounters stored in SQLite.
 
-Run from the repo root after scripts/download_data.py:
+Run from the repo root after scripts/build_db.py:
     python scripts/train_model.py
 """
 import json
@@ -9,20 +9,18 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from data_pipeline import clean_data, create_cleaning_report, load_raw, validate_dataframe
 from src import PatientStorage, setup_logging
 from src.risk_model import train
 
 
 def main():
     setup_logging()
-    raw = load_raw()
-    validate_dataframe(raw)
-    cleaned = clean_data(raw)
-    print(json.dumps(create_cleaning_report(raw, cleaned), indent=2))
+    storage = PatientStorage()
+    if not storage.has_data():
+        print(f"No encounters in {storage.db_path}; run python scripts/build_db.py first")
+        sys.exit(1)
 
-    PatientStorage().save(cleaned)
-    print(json.dumps(train(cleaned), indent=2))
+    print(json.dumps(train(storage.get_dataframe()), indent=2))
 
 
 if __name__ == "__main__":

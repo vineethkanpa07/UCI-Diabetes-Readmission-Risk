@@ -11,7 +11,7 @@ A FastAPI app that estimates whether a diabetic patient will be readmitted to th
 - ~101,766 hospital encounters for diabetic patients, 50 columns
 - Target: `readmitted`, one of `NO`, `>30` or `<30` days. We predict **`<30`** (stored as `readmitted_30` = 1/0).
 - Missing values are written as `?`. `weight` is ~97% missing and `payer_code` ~40%, so both are dropped.
-- `IDs_mapping.csv` explains what the `admission_type_id`, `discharge_disposition_id` and `admission_source_id` numbers mean.
+- `IDS_mapping.csv` explains what the `admission_type_id`, `discharge_disposition_id` and `admission_source_id` numbers mean.
 
 Paper the dataset comes from: Strack et al. (2014), *Impact of HbA1c Measurement on Hospital Readmission Rates*.
 
@@ -22,13 +22,14 @@ python -m venv venv
 source venv/bin/activate        # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 
-python scripts/download_data.py   # saves data/raw/diabetic_data.csv
-python scripts/train_model.py     # cleans data, loads data/diabetes.db, trains models/risk_model.joblib
+python scripts/download_data.py   # only if data/raw/ is missing (the CSVs are committed)
+python scripts/build_db.py        # cleans data/raw/diabetic_data.csv into data/diabetes.db
+python scripts/train_model.py     # trains models/risk_model.joblib from the database
 uvicorn main:app --reload         # API docs at http://127.0.0.1:8000/docs
 pytest
 ```
 
-`data/` and `models/` are in `.gitignore`. Everyone downloads the data and trains locally.
+The raw CSVs in `data/raw/` are committed. The database (`*.db`) and `models/` are in `.gitignore`, so everyone builds them locally with the scripts above. Python 3.11+ is required (tested on 3.13).
 
 ## Project structure
 
@@ -48,6 +49,7 @@ pytest
 │   └── data_processor.py    # cleaning and feature columns
 ├── scripts/
 │   ├── download_data.py
+│   ├── build_db.py
 │   └── train_model.py
 ├── fixtures/sample_encounters.csv   # FAKE 60-row sample for tests only
 ├── tests/
@@ -62,7 +64,10 @@ pytest
 3. Remove encounters where the patient died or went to hospice (`discharge_disposition_id` 11, 13, 14, 19, 20, 21), since they can't be readmitted.
 4. Remove `Unknown/Invalid` gender.
 5. Keep only the **first encounter per patient** (`patient_nbr`), so the same person can't be in both train and test.
-6. Add `age_group` (`[70-80)` becomes `70-80`), `diag_1_group` (ICD-9 code grouped into Circulatory, Respiratory, Diabetes and so on) and `readmitted_30`.
+6. Add `age_group` (`[70-80)` becomes `70-80`), `admission_type` (readable name from `IDS_mapping.csv`; codes 5, 6 and 8 become `Unknown`), `diag_1_group` (ICD-9 code grouped into Circulatory, Respiratory, Diabetes and so on) and `readmitted_30`.
+7. Add `split` (`train`/`test`, 80/20, stratified on `readmitted_30`, seed 42). It is stored in the database so model training uses the `train` rows and model evaluation always uses the same `test` patients.
+
+The validator also removes rows with non-numeric or negative values in numeric columns (from the MP1 validator). After cleaning: 69,987 patients, 8.98% readmitted within 30 days, 13,998 in the test split.
 
 ## API endpoints
 
@@ -80,7 +85,7 @@ pytest
 ## Model (draft)
 
 - Baseline: logistic regression with one-hot encoded categoricals and scaled numeric features, `class_weight="balanced"` (only ~9% of patients are readmitted within 30 days).
-- Evaluated with ROC AUC on a stratified 80/20 split. Accuracy is misleading here because predicting "no" for everyone gets ~91%.
+- Evaluated with ROC AUC on the `test` split stored in the database (first baseline: 0.648). Accuracy is misleading here because predicting "no" for everyone gets ~91%.
 - Risk levels (`low` / `medium` / `high`) use placeholder cutoffs of 0.4 and 0.6.
 
 ## Plan / TODO
