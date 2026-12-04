@@ -5,6 +5,7 @@ from .models import (
     EncounterUploadInfo,
     HealthResponse,
     ProcessConfig,
+    TrainingReport,
 )
 from .storage import ENCOUNTER_COLUMNS, NUMERIC_COLUMNS, EncounterStorage
 from .utils import setup_logging

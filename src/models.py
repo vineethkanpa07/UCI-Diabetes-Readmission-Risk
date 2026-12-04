@@ -71,3 +71,11 @@ class EncounterDataResponse(BaseModel):
 class EncounterProcessingReport(BaseModel):
     validation_rows_removed: int
     cleaning_report: dict
+
+
+class TrainingReport(BaseModel):
+    rows_trained: int
+    rows_tested: int
+    readmission_rate: float
+    roc_auc: float
+    features: list[str]

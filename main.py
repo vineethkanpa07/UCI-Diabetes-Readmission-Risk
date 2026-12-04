@@ -16,9 +16,11 @@ from src import (
     EncounterUploadInfo,
     HealthResponse,
     ProcessConfig,
+    TrainingReport,
     setup_logging,
 )
 from src.middleware import log_requests
+from src.risk_model import TARGET, save_model, train_model
 from src.storage import normalize_columns
 
 setup_logging(verbose=False)
@@ -29,6 +31,9 @@ app.middleware("http")(log_requests)
 
 storage = EncounterStorage()
 cache = EncounterCache()
+
+# Where /train saves the model. Tests point this at a temporary folder.
+MODEL_PATH = Path("models/risk_model.joblib")
 
 
 @app.get("/health", response_model=HealthResponse)
@@ -180,3 +185,19 @@ def process_encounters(config: ProcessConfig = ProcessConfig()):
         "validation_rows_removed": rows_removed_by_validation,
         "cleaning_report": report,
     }
+
+
+@app.post("/train", response_model=TrainingReport)
+def train():
+    """Train the readmission model on the processed encounters and save it."""
+    df = storage.get()
+    if df.empty or TARGET not in df.columns:
+        logger.warning("Training requested before the data was uploaded and processed")
+        raise HTTPException(
+            status_code=400,
+            detail="No processed encounters; call /upload and then /encounters/process first",
+        )
+
+    result = train_model(df)
+    save_model(result, MODEL_PATH)
+    return result["report"]
