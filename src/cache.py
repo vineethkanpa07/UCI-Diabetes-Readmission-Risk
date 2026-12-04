@@ -6,12 +6,12 @@ import fakeredis
 logger = logging.getLogger(__name__)
 
 
-class MovieCache:
+class EncounterCache:
     def __init__(self):
         self.client = fakeredis.FakeRedis(decode_responses=True)
 
     def make_key(self, limit):
-        return f"movies:limit:{limit}"
+        return f"encounters:limit:{limit}"
 
     def get(self, limit):
         """Return the cached response dictionary, or None."""
@@ -30,6 +30,6 @@ class MovieCache:
         self.client.set(key, json.dumps(response), ex=90)
 
     def invalidate(self):
-        """Remove all cached movie retrievals."""
+        """Remove all cached encounter retrievals."""
         self.client.flushdb()
-        logger.debug("Cleared movie cache")
+        logger.debug("Cleared encounter cache")

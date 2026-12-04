@@ -1,0 +1,182 @@
+import io
+import logging
+from pathlib import Path
+from typing import Optional, Any
+
+import pandas as pd
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+
+from data_pipeline import create_cleaning_report, process_data, read_encounters_csv, validate_dataframe
+from src import (
+    ENCOUNTER_COLUMNS,
+    EncounterCache,
+    EncounterDataResponse,
+    EncounterProcessingReport,
+    EncounterStorage,
+    EncounterUploadInfo,
+    HealthResponse,
+    ProcessConfig,
+    setup_logging,
+)
+from src.middleware import log_requests
+from src.storage import normalize_columns
+
+setup_logging(verbose=False)
+logger = logging.getLogger(__name__)
+
+app = FastAPI(title="Diabetes Readmission Data API", version="1.0.0")
+app.middleware("http")(log_requests)
+
+storage = EncounterStorage()
+cache = EncounterCache()
+
+
+@app.get("/health", response_model=HealthResponse)
+def health_check():
+    """Return the application status and version."""
+    return HealthResponse(status="ok", version=app.version)
+
+
+@app.post("/upload", response_model=EncounterUploadInfo)
+async def upload_encounters(file: UploadFile = File(...)):
+    """Read diabetic_data.csv and replace the stored encounters."""
+    filename = file.filename or ""
+    if Path(filename).suffix.lower() != ".csv":
+        logger.warning(f"Rejected upload with unsupported file type: {filename!r}")
+        raise HTTPException(status_code=400, detail="Only .csv files are accepted")
+
+    contents = await file.read()
+    try:
+        df = read_encounters_csv(io.BytesIO(contents))
+    except pd.errors.EmptyDataError:
+        logger.warning(f"Upload {filename} is empty")
+        raise HTTPException(status_code=400, detail="The uploaded CSV file is empty")
+    except pd.errors.ParserError as e:
+        logger.warning(f"Could not parse {filename}: {e}")
+        raise HTTPException(status_code=400, detail="The file could not be parsed as CSV; check its formatting")
+    except UnicodeDecodeError as e:
+        logger.warning(f"Encoding error in {filename}: {e}")
+        raise HTTPException(status_code=400, detail="The file's text encoding is unsupported; please save it as UTF-8")
+
+    df.columns = normalize_columns(df.columns)
+    if set(df.columns) != set(ENCOUNTER_COLUMNS) or len(df.columns) != len(ENCOUNTER_COLUMNS):
+        missing = sorted(set(ENCOUNTER_COLUMNS) - set(df.columns))
+        extra = sorted(set(df.columns) - set(ENCOUNTER_COLUMNS))
+        logger.warning(f"Upload {filename} has invalid columns; missing {missing}, extra {extra}")
+        raise HTTPException(
+            status_code=400,
+            detail=f"CSV must have the 50 diabetic_data.csv columns; missing {missing}, extra {extra}",
+        )
+
+    if df.empty:
+        logger.warning(f"Upload {filename} has no data rows")
+        raise HTTPException(status_code=400, detail="The uploaded CSV has no data rows")
+
+    df = df[ENCOUNTER_COLUMNS]
+
+    storage.save(df)
+    cache.invalidate()
+    logger.info(f"Stored {len(df)} encounters from {filename}")
+
+    return EncounterUploadInfo(
+        filename=filename,
+        rows=len(df),
+        columns=len(df.columns),
+        column_names=list(df.columns),
+    )
+
+
+@app.get("/encounters", response_model=EncounterDataResponse)
+def get_encounters(limit: int = Query(default=100, ge=1, le=1000)):
+    """Return up to limit stored encounters and the total count."""
+    cached = cache.get(limit)
+    if cached is not None:
+        logger.info(f"Cache hit for /encounters with limit={limit}")
+        return cached
+
+    response: dict[str, Any]
+    total_rows = storage.count_encounters()
+    if total_rows == 0:
+        response = {"data": [], "total_rows": 0}
+    else:
+        data = storage.select_columns(storage.columns(), limit=limit)
+        response = {"data": data, "total_rows": total_rows}
+
+    cache.set(limit, response)
+    logger.info(f"Returning {len(response['data'])} of {total_rows} encounters")
+    return response
+
+
+@app.get("/encounters/search", response_model=list[dict])
+def search_encounters(
+    columns: list[str] = Query(default=["encounter_id", "age", "readmitted"]),
+    readmitted: Optional[str] = Query(default=None, examples=["<30"]),
+    age: Optional[str] = Query(default=None, examples=["[70-80)"]),
+    gender: Optional[str] = None,
+    admission_type_id: Optional[int] = None,
+    limit: int = Query(default=100, ge=1, le=1000),
+):
+    """Return selected fields from encounters matching every given filter."""
+    filters = {
+        "readmitted": readmitted,
+        "age": age,
+        "gender": gender,
+        "admission_type_id": admission_type_id,
+    }
+    try:
+        results = storage.query_encounters(columns, filters, limit)
+    except ValueError as error:
+        logger.warning(f"Invalid search request: {error}")
+        raise HTTPException(status_code=400, detail=str(error))
+
+    logger.info(f"Search with columns {columns} returned {len(results)} encounters")
+    return results
+
+
+@app.post("/encounters/process", response_model=EncounterProcessingReport)
+def process_encounters(config: ProcessConfig = ProcessConfig()):
+    """Validate and clean the stored encounters, then replace them with the result."""
+    df = storage.get()
+    if df.empty:
+        logger.warning("No encounters stored to process")
+        raise HTTPException(status_code=400, detail="No encounters to process; upload a CSV first")
+
+    config_dict = config.model_dump()
+    required_columns = config_dict["validation"]["required_columns"]
+    numeric_columns = config_dict["validation"]["numeric_columns"]
+
+    missing = [col for col in numeric_columns if col not in df.columns]
+    if missing:
+        logger.warning(f"Encounters are missing numeric columns: {missing}")
+        raise HTTPException(status_code=400, detail=f"Numeric columns not found in encounters: {missing}")
+
+    logger.info(f"Processing {len(df)} encounters")
+
+    try:
+        validated_df = validate_dataframe(df, required_columns, numeric_columns)
+
+        rows_removed_by_validation = len(df) - len(validated_df)
+        logger.info(f"Validation removed {rows_removed_by_validation} rows")
+        validated_copy = validated_df.copy()
+
+        processed_df = process_data(validated_df, config_dict)
+        logger.info(f"Processing produced {len(processed_df)} rows")
+
+        report = create_cleaning_report(validated_copy, processed_df)
+
+    except ValueError as error:
+        logger.warning(f"Validation or processing failed: {error}")
+        raise HTTPException(status_code=400, detail=str(error))
+
+    if processed_df.empty:
+        logger.warning("Processing removed every row; keeping the stored encounters")
+        raise HTTPException(status_code=400, detail="Processing removed every row; check the config")
+
+    storage.save(processed_df)
+    cache.invalidate()
+    logger.info("Stored processed encounters")
+
+    return {
+        "validation_rows_removed": rows_removed_by_validation,
+        "cleaning_report": report,
+    }

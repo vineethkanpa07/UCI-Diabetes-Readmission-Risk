@@ -5,6 +5,9 @@ import pandas as pd
 
 logger = logging.getLogger(__name__)
 
+# the only values diabetic_data.csv uses for the target
+READMITTED_VALUES = ["NO", ">30", "<30"]
+
 
 def validate_dataframe(df, required_columns, numeric_columns):
     """Validate the DataFrame and return valid data.
@@ -31,15 +34,20 @@ def validate_dataframe(df, required_columns, numeric_columns):
                 try:
                     float(value)
                 except ValueError:
-                    # TODO: Log a warning and record this row's index.
                     logger.warning(f"Invalid numeric value {value} in column {col} at row {i}; removing row")
                     invalid_rows.append(i)
 
-        # TODO: Remove the invalid rows
+        # Remove the invalid rows
         df = df.drop(index=invalid_rows)
 
         #Convert to a numeric data type
         df[col] = pd.to_numeric(df[col])
+
+    if "readmitted" in df.columns:
+        bad = ~df["readmitted"].isin(READMITTED_VALUES)
+        for i, value in df.loc[bad, "readmitted"].items():
+            logger.warning(f"Invalid readmitted value {value!r} at row {i}; removing row")
+        df = df[~bad]
 
     removed_count = original_count - len(df)
     logger.debug(f"Valid rows: {len(df)}, removed rows: {removed_count}")        
