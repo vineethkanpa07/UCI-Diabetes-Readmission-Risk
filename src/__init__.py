@@ -4,7 +4,9 @@ from .models import (
     EncounterProcessingReport,
     EncounterUploadInfo,
     HealthResponse,
+    PatientFeatures,
     ProcessConfig,
+    RiskPrediction,
     TrainingReport,
 )
 from .storage import ENCOUNTER_COLUMNS, NUMERIC_COLUMNS, EncounterStorage

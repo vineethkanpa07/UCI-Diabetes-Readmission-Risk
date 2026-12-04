@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -77,5 +77,33 @@ class TrainingReport(BaseModel):
     rows_trained: int
     rows_tested: int
     readmission_rate: float
-    roc_auc: float
+    roc_auc: dict[str, float]  # one score per model
     features: list[str]
+
+
+# The age ranges used in diabetic_data.csv; Literal makes /docs show a dropdown
+# and rejects anything else with a 422 error.
+AgeGroup = Literal[
+    "[0-10)", "[10-20)", "[20-30)", "[30-40)", "[40-50)",
+    "[50-60)", "[60-70)", "[70-80)", "[80-90)", "[90-100)",
+]
+
+
+class PatientFeatures(BaseModel):
+    """One patient's values for the model. The examples fill in /docs."""
+    age: AgeGroup = Field(examples=["[70-80)"])
+    time_in_hospital: int = Field(ge=1, examples=[5], description="Days in hospital")
+    num_lab_procedures: int = Field(ge=0, examples=[45])
+    num_medications: int = Field(ge=0, examples=[15])
+    number_outpatient: int = Field(ge=0, examples=[0], description="Outpatient visits in the past year")
+    number_emergency: int = Field(ge=0, examples=[0], description="Emergency visits in the past year")
+    number_inpatient: int = Field(ge=0, examples=[2], description="Hospital stays in the past year")
+    number_diagnoses: int = Field(ge=1, examples=[8])
+    discharge_disposition_id: int = Field(
+        ge=1, examples=[1], description="Where the patient went: 1 = home, 3 = nursing facility, ... (IDS_mapping.csv)"
+    )
+
+
+class RiskPrediction(BaseModel):
+    risk_score: float
+    risk_level: str
