@@ -14,6 +14,7 @@ venv/
 .DS_Store
 Thumbs.db
 
-# Data and local artifacts
+# Data and local artifacts (the dataset in data/raw/ IS committed)
 *.db
 .venv/
+models/

@@ -1,0 +1,54 @@
+{
+  "test_roc_auc": 0.6478,
+  "train_rows": 55989,
+  "test_rows": 13998,
+  "model": "LogisticRegression(class_weight='balanced')",
+  "intercept": -0.0355,
+  "numeric_scaling": {
+    "time_in_hospital": {
+      "mean": 4.276,
+      "std": 2.933
+    },
+    "num_lab_procedures": {
+      "mean": 42.961,
+      "std": 19.92
+    },
+    "num_procedures": {
+      "mean": 1.42,
+      "std": 1.754
+    },
+    "num_medications": {
+      "mean": 15.673,
+      "std": 8.298
+    },
+    "number_outpatient": {
+      "mean": 0.279,
+      "std": 1.054
+    },
+    "number_emergency": {
+      "mean": 0.103,
+      "std": 0.496
+    },
+    "number_inpatient": {
+      "mean": 0.177,
+      "std": 0.602
+    },
+    "number_diagnoses": {
+      "mean": 7.222,
+      "std": 2.005
+    }
+  },
+  "categorical_features": [
+    "age_group",
+    "gender",
+    "race",
+    "admission_type_id",
+    "discharge_disposition_id",
+    "admission_source_id",
+    "diag_1_group",
+    "A1Cresult",
+    "insulin",
+    "change",
+    "diabetesMed"
+  ]
+}
