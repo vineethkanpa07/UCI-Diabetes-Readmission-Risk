@@ -1,6 +1,8 @@
 import sqlite3
 from pathlib import Path
 
+TABLE = "encounters"
+
 
 def get_connection(db_path):
     """Return a fresh connection with rows accessible by column name."""
@@ -12,20 +14,14 @@ def get_connection(db_path):
 
 
 def initialize_database(db_path):
-    """Create the movie table if it does not exist."""
+    """Create an empty encounters table if it does not exist.
+
+    The real columns are created by EncounterStorage.save, because processing
+    can drop columns (weight, payer_code) or add them (readmitted_30).
+    """
     conn = get_connection(db_path)
     try:
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS movies (
-                id INTEGER PRIMARY KEY,
-                title TEXT,
-                release_year INTEGER,
-                rating REAL,
-                genre TEXT
-            )
-            """
-        )
+        conn.execute(f"CREATE TABLE IF NOT EXISTS {TABLE} (id INTEGER PRIMARY KEY)")
         conn.commit()
     finally:
         conn.close()

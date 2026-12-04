@@ -4,7 +4,6 @@ from pathlib import Path
 import logging
 import pandas as pd
 import json
-import yaml
 
 
 # Do not call logging.basicConfig() here.
@@ -19,6 +18,24 @@ def load_csv(filepath):
     return df
 
 
+def read_encounters_csv(source):
+    """Read diabetic_data.csv (a path or file-like object) into a DataFrame.
+
+    The dataset marks missing values with "?". keep_default_na=False stops
+    pandas from turning the real value "None" (A1Cresult and max_glu_serum use
+    it to mean "test not done") into a missing value.
+
+    Diagnosis codes are ICD-9 codes, so they are read as text: a small file
+    with no V/E codes would otherwise turn "427" into the number 427.0.
+    """
+    diag_as_text = {col: str for col in ["diag_1", "diag_2", "diag_3"]}
+    df = pd.read_csv(
+        source, na_values=["?", ""], keep_default_na=False, low_memory=False, dtype=diag_as_text
+    )
+    logger.info(f"Loaded encounters CSV ({len(df)} rows, {len(df.columns)} columns)")
+    return df
+
+
 def load_json(filepath):
     """Load a JSON file into a Python object (dict or list)."""
     with open(filepath, "r") as f:
@@ -28,6 +45,8 @@ def load_json(filepath):
 
 def load_yaml(filepath):
     """Load a YAML file into a Python object."""
+    import yaml  # only needed here; the API never loads YAML
+
     with open(filepath, "r") as f:
         config = yaml.safe_load(f)
     logger.info(f"Loaded YAML file: {filepath}")
