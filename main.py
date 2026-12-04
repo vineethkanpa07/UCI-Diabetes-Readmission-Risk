@@ -3,10 +3,9 @@ import logging
 from pathlib import Path
 from typing import Optional
 
-import pandas as pd
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 
-from data_pipeline import clean_data, create_cleaning_report, validate_dataframe
+from data_pipeline import clean_data, cleaning_report, read_csv, validate_dataframe
 from src import (
     FEATURES,
     CohortCache,
@@ -20,8 +19,9 @@ from src import (
     setup_logging,
 )
 from src.middleware import log_requests
+from src.models import AgeGroup, DiagGroup, Gender
 
-setup_logging(verbose=False)
+setup_logging()
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="Diabetes Readmission Risk API", version="0.1.0")
@@ -32,13 +32,22 @@ cache = CohortCache()
 risk_model = RiskModel()
 
 
-def risk_level(probability):
-    # first-draft cutoffs, tune these once the model is evaluated
-    if probability < 0.4:
-        return "low"
-    if probability < 0.6:
-        return "medium"
-    return "high"
+def require_data():
+    if not storage.has_data():
+        raise HTTPException(status_code=400, detail="No data loaded; run scripts/train_model.py or upload the CSV")
+
+
+def require_model():
+    if not risk_model.is_ready():
+        raise HTTPException(status_code=503, detail="Model not trained; run scripts/train_model.py")
+
+
+def risk_response(probability, encounter_id=None):
+    # placeholder cutoffs, to be picked from the precision/recall results
+    level = "low" if probability < 0.4 else "medium" if probability < 0.6 else "high"
+    return RiskResponse(
+        readmission_probability=round(probability, 4), risk_level=level, encounter_id=encounter_id
+    )
 
 
 @app.get("/health", response_model=HealthResponse)
@@ -48,40 +57,31 @@ def health_check():
 
 @app.post("/upload", response_model=UploadInfo)
 async def upload_data(file: UploadFile = File(...)):
-    """Upload diabetic_data.csv, clean it, and replace the stored encounters."""
-    filename = file.filename or ""
-    if Path(filename).suffix.lower() != ".csv":
+    """Upload diabetic_data.csv, clean it and replace the stored encounters."""
+    if Path(file.filename or "").suffix.lower() != ".csv":
         raise HTTPException(status_code=400, detail="Only .csv files are accepted")
-
-    contents = await file.read()
     try:
-        df = pd.read_csv(io.BytesIO(contents), na_values=["?", ""], keep_default_na=False, low_memory=False)
-    except (pd.errors.EmptyDataError, pd.errors.ParserError, UnicodeDecodeError) as error:
-        logger.warning(f"Could not read {filename}: {error}")
-        raise HTTPException(status_code=400, detail="The file could not be read as CSV")
-
-    try:
+        df = read_csv(io.BytesIO(await file.read()))
         validate_dataframe(df)
-        cleaned = clean_data(df)
-    except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error))
+    except Exception as error:
+        logger.warning(f"Bad upload {file.filename}: {error}")
+        raise HTTPException(status_code=400, detail=f"Could not use this CSV: {error}")
 
+    cleaned = clean_data(df)
     storage.save(cleaned)
     cache.invalidate()
-    return UploadInfo(filename=filename, cleaning_report=create_cleaning_report(df, cleaned))
+    return UploadInfo(filename=file.filename, cleaning_report=cleaning_report(df, cleaned))
 
 
 @app.get("/patients")
 def get_patients(limit: int = Query(default=20, ge=1, le=500)):
-    if not storage.has_data():
-        raise HTTPException(status_code=400, detail="No data loaded; upload the CSV first")
+    require_data()
     return {"total_rows": storage.count(), "data": storage.get_patients(limit)}
 
 
 @app.get("/patients/{encounter_id}")
 def get_patient(encounter_id: int):
-    if not storage.has_data():
-        raise HTTPException(status_code=400, detail="No data loaded; upload the CSV first")
+    require_data()
     patient = storage.get_patient(encounter_id)
     if patient is None:
         raise HTTPException(status_code=404, detail="Encounter not found")
@@ -91,15 +91,13 @@ def get_patient(encounter_id: int):
 # --- Madhav: similar-patients comparison ---
 @app.get("/cohort", response_model=CohortResponse)
 def cohort(
-    age_group: Optional[str] = Query(default=None, examples=["70-80"]),
+    age_group: Optional[AgeGroup] = None,
     admission_type: Optional[int] = None,
     prior_inpatient: Optional[bool] = None,
-    gender: Optional[str] = None,
-    diag_group: Optional[str] = None,
+    gender: Optional[Gender] = None,
+    diag_group: Optional[DiagGroup] = None,
 ):
-    if not storage.has_data():
-        raise HTTPException(status_code=400, detail="No data loaded; upload the CSV first")
-
+    require_data()
     filters = {
         "age_group": age_group,
         "admission_type": admission_type,
@@ -111,8 +109,10 @@ def cohort(
     if cached is not None:
         return {**cached, "cache_hit": True}
 
-    stats = storage.cohort_stats(filters)
-    response = {"filters": {k: v for k, v in filters.items() if v is not None}, **stats}
+    response = {
+        "filters": {k: v for k, v in filters.items() if v is not None},
+        **storage.cohort_stats(**filters),
+    }
     cache.set(filters, response)
     return {**response, "cache_hit": False}
 
@@ -120,22 +120,12 @@ def cohort(
 # --- Tommy: risk prediction ---
 @app.post("/predict", response_model=RiskResponse)
 def predict(patient: PatientFeatures):
-    if not risk_model.is_ready():
-        raise HTTPException(status_code=503, detail="Model not trained; run scripts/train_model.py")
-    probability = risk_model.predict(patient.model_dump())
-    return RiskResponse(readmission_probability=round(probability, 4), risk_level=risk_level(probability))
+    require_model()
+    return risk_response(risk_model.predict(patient.model_dump()))
 
 
 @app.get("/patients/{encounter_id}/risk", response_model=RiskResponse)
 def patient_risk(encounter_id: int):
-    if not risk_model.is_ready():
-        raise HTTPException(status_code=503, detail="Model not trained; run scripts/train_model.py")
-    patient = storage.get_patient(encounter_id) if storage.has_data() else None
-    if patient is None:
-        raise HTTPException(status_code=404, detail="Encounter not found")
-    probability = risk_model.predict({k: patient[k] for k in FEATURES})
-    return RiskResponse(
-        readmission_probability=round(probability, 4),
-        risk_level=risk_level(probability),
-        encounter_id=encounter_id,
-    )
+    require_model()
+    patient = get_patient(encounter_id)
+    return risk_response(risk_model.predict({k: patient[k] for k in FEATURES}), encounter_id)

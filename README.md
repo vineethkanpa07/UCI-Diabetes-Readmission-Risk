@@ -35,7 +35,7 @@ pytest
 ```text
 ├── main.py                  # FastAPI app and endpoints
 ├── src/
-│   ├── storage.py           # SQLite: save encounters, lookups, cohort queries
+│   ├── storage.py           # SQLite: save encounters, lookups, cohort query
 │   ├── database.py          # sqlite connection helper
 │   ├── cache.py             # cohort cache (fakeredis)
 │   ├── risk_model.py        # train / load / predict
@@ -43,13 +43,12 @@ pytest
 │   ├── middleware.py        # request logging (from MP3)
 │   └── utils.py             # logging setup
 ├── data_pipeline/
-│   ├── data_loaders.py      # read raw csv ("?" -> missing)
-│   ├── data_validator.py    # required columns and target values
-│   └── data_processor.py    # cleaning and feature columns
+│   └── cleaning.py          # load csv, check columns, clean, diagnosis groups
 ├── data/raw/                # the UCI dataset
 ├── reports/                 # readable model output (from train_model.py)
 ├── scripts/
-│   └── train_model.py
+│   ├── train_model.py       # clean -> SQLite -> train -> export (run this first)
+│   └── export_model.py      # writes reports/ from the trained model
 ├── fixtures/sample_encounters.csv   # FAKE 60-row sample for tests only
 ├── tests/
 └── team/                    # each person's planned feature

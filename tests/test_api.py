@@ -23,3 +23,7 @@ def test_cohort_cache(client, uploaded):
 
 def test_cohort_needs_data(client):
     assert client.get("/cohort").status_code == 400
+
+
+def test_cohort_rejects_typo(client, uploaded):
+    assert client.get("/cohort?gender=female").status_code == 422
