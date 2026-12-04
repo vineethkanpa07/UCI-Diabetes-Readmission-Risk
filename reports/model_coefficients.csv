@@ -1,0 +1,95 @@
+feature,coefficient,odds_ratio,description
+discharge_disposition_id_23,-2.0332,0.1309,Discharged/transferred to a long term care hospital.
+discharge_disposition_id_15,1.2592,3.5225,Discharged/transferred within this institution to Medicare approved swing bed
+discharge_disposition_id_28,1.1194,3.0629,Discharged/transferred/referred to a psychiatric hospital of psychiatric distinct part unit of a hospital
+discharge_disposition_id_22,0.9759,2.6536,Discharged/transferred to another rehab fac including rehab units of a hospital .
+discharge_disposition_id_25,-0.8427,0.4306,Not Mapped
+age_group_0-10,-0.706,0.4936,
+discharge_disposition_id_5,0.7033,2.0204,Discharged/transferred to another type of inpatient care institution
+discharge_disposition_id_1,-0.555,0.5741,Discharged to home
+admission_source_id_3,0.5049,1.6569,HMO Referral
+admission_type_id_7,-0.4771,0.6206,Trauma Center
+admission_source_id_5,-0.3981,0.6716,Transfer from a Skilled Nursing Facility (SNF)
+admission_source_id_9,0.3611,1.435,Not Available
+admission_source_id_20,0.3578,1.4302,Not Mapped
+discharge_disposition_id_24,-0.3061,0.7363,Discharged/transferred to a nursing facility certified under Medicaid but not certified under Medicare.
+discharge_disposition_id_6,-0.2927,0.7463,Discharged/transferred to home with home health service
+diag_1_group_Musculoskeletal,-0.2855,0.7517,
+admission_type_id_6,0.2819,1.3257,NULL
+discharge_disposition_id_17,-0.2506,0.7783,Discharged/transferred/referred to this institution for outpatient services
+diag_1_group_Missing,0.2416,1.2732,
+admission_source_id_4,-0.2375,0.7886,Transfer from a hospital
+age_group_70-80,0.2332,1.2626,
+discharge_disposition_id_12,0.2299,1.2584,Still patient or expected to return for outpatient services
+age_group_80-90,0.2213,1.2478,
+number_inpatient,0.215,1.2398,
+age_group_60-70,0.1878,1.2066,
+diag_1_group_Respiratory,-0.1791,0.8361,
+admission_source_id_17,-0.1758,0.8388,NULL
+age_group_10-20,-0.1672,0.8461,
+discharge_disposition_id_8,0.1566,1.1695,Discharged/transferred to home under care of Home IV provider
+discharge_disposition_id_10,-0.1547,0.8567,Neonate discharged to another hospital for neonatal aftercare
+admission_source_id_10,-0.1496,0.8611,Transfer from critial access hospital
+discharge_disposition_id_2,0.1475,1.159,Discharged/transferred to another short term hospital
+admission_source_id_2,-0.1463,0.8639,Clinic Referral
+admission_type_id_4,-0.1439,0.866,Newborn
+diag_1_group_Circulatory,0.1337,1.143,
+diabetesMed_No,-0.1222,0.885,
+admission_type_id_5,0.1208,1.1284,Not Available
+admission_type_id_1,0.1012,1.1065,Emergency
+age_group_40-50,0.1001,1.1053,
+discharge_disposition_id_27,-0.0966,0.9079,Discharged/transferred to a federal health care facility.
+insulin_Down,0.0961,1.1008,
+admission_source_id_22,-0.0924,0.9118,Transfer from hospital inpt/same fac reslt in a sep claim
+discharge_disposition_id_7,-0.0921,0.912,Left AMA
+diag_1_group_Injury,-0.0884,0.9154,
+diabetesMed_Yes,0.0881,1.0921,
+discharge_disposition_id_3,0.0855,1.0893,Discharged/transferred to SNF
+race_Hispanic,-0.0855,0.9181,
+A1Cresult_None,0.085,1.0887,
+insulin_No,-0.0843,0.9192,
+admission_type_id_2,0.0815,1.0849,Urgent
+time_in_hospital,0.0813,1.0847,
+admission_source_id_1,0.0802,1.0836,Physician Referral
+diag_1_group_Diabetes,0.0771,1.0801,
+number_emergency,0.0768,1.0798,
+race_AfricanAmerican,0.0765,1.0795,
+admission_source_id_8,0.0763,1.0793,Court/Law Enforcement
+age_group_20-30,0.0683,1.0707,
+number_diagnoses,0.068,1.0703,
+discharge_disposition_id_16,-0.0653,0.9368,Discharged/transferred/referred another institution for outpatient services
+race_Caucasian,0.0623,1.0643,
+insulin_Steady,-0.061,0.9409,
+age_group_50-60,-0.0594,0.9423,
+admission_source_id_25,-0.0584,0.9432,Transfer from Ambulatory Surgery Center
+race_Other,-0.056,0.9455,
+A1Cresult_>8,-0.0531,0.9483,
+admission_source_id_14,-0.0521,0.9492,Extramural Birth
+diag_1_group_Neoplasms,0.0502,1.0514,
+A1Cresult_>7,-0.0489,0.9523,
+age_group_30-40,0.0479,1.0491,
+diag_1_group_Genitourinary,0.0474,1.0485,
+change_Ch,-0.0429,0.958,
+age_group_90-100,0.0397,1.0405,
+diag_1_group_Other,-0.0392,0.9616,
+admission_type_id_8,0.0382,1.0389,Not Mapped
+admission_type_id_3,-0.0368,0.9639,Elective
+admission_source_id_7,-0.0341,0.9665,Emergency Room
+discharge_disposition_id_4,-0.034,0.9666,Discharged/transferred to ICF
+admission_source_id_13,-0.0274,0.973,Sick Baby
+gender_Female,-0.027,0.9734,
+race_Unknown,-0.0264,0.9739,
+admission_source_id_11,-0.0251,0.9752,Normal Delivery
+discharge_disposition_id_9,0.023,1.0232,Admitted as an inpatient to this hospital
+admission_source_id_6,-0.018,0.9822,Transfer from another health care facility
+A1Cresult_Norm,-0.0172,0.983,
+num_lab_procedures,0.0164,1.0166,
+insulin_Up,0.0151,1.0152,
+discharge_disposition_id_18,-0.0112,0.9889,NULL
+change_No,0.0088,1.0088,
+diag_1_group_Digestive,0.0082,1.0082,
+gender_Male,-0.0072,0.9929,
+num_procedures,-0.007,0.993,
+race_Asian,-0.005,0.995,
+num_medications,-0.0042,0.9958,
+number_outpatient,0.0038,1.0038,
