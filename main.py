@@ -15,10 +15,14 @@ from src import (
     EncounterStorage,
     EncounterUploadInfo,
     HealthResponse,
+    PatientFeatures,
     ProcessConfig,
+    RiskPrediction,
+    TrainingReport,
     setup_logging,
 )
 from src.middleware import log_requests
+from src.risk_model import FEATURES, TARGET, load_model, predict_risk, save_model, train_model
 from src.storage import normalize_columns
 
 setup_logging(verbose=False)
@@ -29,6 +33,9 @@ app.middleware("http")(log_requests)
 
 storage = EncounterStorage()
 cache = EncounterCache()
+
+# Where /train saves the model. Tests point this at a temporary folder.
+MODEL_PATH = Path("models/risk_model.joblib")
 
 
 @app.get("/health", response_model=HealthResponse)
@@ -180,3 +187,50 @@ def process_encounters(config: ProcessConfig = ProcessConfig()):
         "validation_rows_removed": rows_removed_by_validation,
         "cleaning_report": report,
     }
+
+
+@app.post("/train", response_model=TrainingReport)
+def train():
+    """Train the readmission model on the processed encounters and save it."""
+    try:
+        df = storage.get()
+    except pd.errors.DatabaseError as error:
+        # e.g. a data/diabetes.db made by an older version of the app
+        logger.warning(f"Could not read the stored encounters: {error}")
+        raise HTTPException(
+            status_code=400,
+            detail="The stored data is from an older version of the app; "
+            "call /upload and then /encounters/process again",
+        )
+
+    if df.empty or TARGET not in df.columns:
+        logger.warning("Training requested before the data was uploaded and processed")
+        raise HTTPException(
+            status_code=400,
+            detail="No processed encounters; call /upload and then /encounters/process first",
+        )
+
+    result = train_model(df)
+    save_model(result, MODEL_PATH)
+    return result["report"]
+
+
+@app.post("/predict", response_model=RiskPrediction)
+def predict(patient: PatientFeatures):
+    """Return one patient's readmission risk score and level (low/medium/high)."""
+    try:
+        saved = load_model(MODEL_PATH)
+    except FileNotFoundError:
+        logger.warning("Prediction requested before a model was trained")
+        raise HTTPException(status_code=400, detail="No trained model; call /train first")
+
+    # A model saved before the features changed can't read the new ones.
+    if saved["features"] != FEATURES:
+        logger.warning(f"Saved model uses old features {saved['features']}")
+        raise HTTPException(
+            status_code=400, detail="The saved model is out of date; call /train again"
+        )
+
+    prediction = predict_risk(saved, patient.model_dump())
+    logger.info(f"Predicted {prediction}")
+    return prediction
