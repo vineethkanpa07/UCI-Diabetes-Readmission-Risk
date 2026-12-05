@@ -107,3 +107,31 @@ class PatientFeatures(BaseModel):
 class RiskPrediction(BaseModel):
     risk_score: float
     risk_level: str
+
+
+class ModelMetrics(BaseModel):
+    roc_auc: float
+    pr_auc: float
+    roc_curve: list[dict]
+    pr_curve: list[dict]
+    calibration: list[dict]
+
+
+class MetricsResponse(BaseModel):
+    test_patients: int
+    readmission_rate: float  # share of test patients really readmitted
+    models: dict[str, ModelMetrics]  # one entry per model
+
+
+class ThresholdCounts(BaseModel):
+    flagged: int
+    caught: int
+    missed: int
+    false_alarms: int
+
+
+class ThresholdResponse(BaseModel):
+    threshold: float
+    test_patients: int
+    readmitted: int  # test patients who were really readmitted
+    models: dict[str, ThresholdCounts]
