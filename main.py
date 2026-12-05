@@ -21,8 +21,19 @@ from src import (
     TrainingReport,
     setup_logging,
 )
+from src.metrics import model_metrics, threshold_counts
 from src.middleware import log_requests
-from src.risk_model import FEATURES, TARGET, load_model, predict_risk, save_model, train_model
+from src.models import MetricsResponse, ThresholdResponse
+from src.risk_model import (
+    FEATURES,
+    MODEL_NAMES,
+    TARGET,
+    load_model,
+    load_test_predictions,
+    predict_risk,
+    save_model,
+    train_model,
+)
 from src.storage import normalize_columns
 
 setup_logging(verbose=False)
@@ -234,3 +245,47 @@ def predict(patient: PatientFeatures):
     prediction = predict_risk(saved, patient.model_dump())
     logger.info(f"Predicted {prediction}")
     return prediction
+
+
+def get_test_table():
+    """Load the test patients' scores saved by /train, or raise a 400 error."""
+    try:
+        return load_test_predictions(MODEL_PATH)
+    except FileNotFoundError:
+        logger.warning("Metrics requested before a model was trained")
+        raise HTTPException(status_code=400, detail="No trained model; call /train first")
+    except KeyError:
+        logger.warning("Metrics requested with a model saved by an older version")
+        raise HTTPException(status_code=400, detail="The saved model is out of date; call /train again")
+
+
+@app.get("/metrics", response_model=MetricsResponse)
+def get_metrics():
+    """Return ROC AUC, PR AUC, curve points and calibration bins for both models.
+
+    Uses only the held-out test patients, so the scores show how the models do
+    on patients they have never seen.
+    """
+    table = get_test_table()
+    return {
+        "test_patients": len(table),
+        "readmission_rate": round(float(table["actual"].mean()), 4),
+        "models": model_metrics(table),
+    }
+
+
+@app.get("/metrics/threshold", response_model=ThresholdResponse)
+def get_threshold(t: float = Query(default=0.5, ge=0, le=1)):
+    """Return how many test patients each model flags, catches and misses at threshold t.
+
+    A patient is flagged when their score is >= t. t must be between 0 and 1.
+    """
+    table = get_test_table()
+    counts = {name: threshold_counts(table, name, t) for name in MODEL_NAMES}
+    logger.info(f"Threshold {t}: {counts}")
+    return {
+        "threshold": t,
+        "test_patients": len(table),
+        "readmitted": int((table["actual"] == 1).sum()),
+        "models": counts,
+    }
