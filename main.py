@@ -23,7 +23,15 @@ from src import (
 )
 from src.metrics import model_metrics, threshold_counts
 from src.middleware import log_requests
-from src.models import MetricsResponse, ThresholdResponse
+from src.models import (
+    MIN_COHORT_SIZE,
+    AgeGroup,
+    CohortResponse,
+    Gender,
+    MetricsResponse,
+    PriorInpatient,
+    ThresholdResponse,
+)
 from src.risk_model import (
     FEATURES,
     MODEL_NAMES,
@@ -198,6 +206,51 @@ def process_encounters(config: ProcessConfig = ProcessConfig()):
         "validation_rows_removed": rows_removed_by_validation,
         "cleaning_report": report,
     }
+
+
+@app.get("/cohort", response_model=CohortResponse)
+def get_cohort(
+    age: Optional[AgeGroup] = Query(default=None, examples=["[70-80)"]),
+    admission_type_id: Optional[int] = Query(
+        default=None, ge=1, le=8, description="1 Emergency, 2 Urgent, 3 Elective, ... (IDS_mapping.csv)"
+    ),
+    prior_inpatient: Optional[PriorInpatient] = Query(
+        default=None, description="Hospital stays in the year before: 0, 1 or 2+"
+    ),
+    gender: Optional[Gender] = None,
+):
+    """Compare the 30-day readmission rate of similar patients with the overall rate.
+
+    Every filter is optional; leaving one out means "any". Results are cached
+    until the data changes.
+    """
+    if TARGET not in storage.columns():
+        logger.warning("Cohort requested before the data was uploaded and processed")
+        raise HTTPException(
+            status_code=400,
+            detail="No processed encounters; call /upload and then /encounters/process first",
+        )
+
+    filters = {
+        "age": age,
+        "admission_type_id": admission_type_id,
+        "prior_inpatient": prior_inpatient,
+        "gender": gender,
+    }
+    cached = cache.get_cohort(filters)
+    if cached is not None:
+        logger.info(f"Cache hit for /cohort with {filters}")
+        return {**cached, "cache_hit": True}
+
+    stats = storage.cohort_stats(**filters)
+    response = {
+        "filters": {name: value for name, value in filters.items() if value is not None},
+        **stats,
+        "small_cohort": stats["cohort_size"] < MIN_COHORT_SIZE,
+    }
+    cache.set_cohort(filters, response)
+    logger.info(f"Cohort {response['filters']}: {stats['cohort_size']} encounters")
+    return {**response, "cache_hit": False}
 
 
 @app.post("/train", response_model=TrainingReport)

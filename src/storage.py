@@ -33,6 +33,18 @@ NUMERIC_COLUMNS = [
 ]
 
 
+PRIOR_INPATIENT_SQL = {
+    "0": '"number_inpatient" = 0',
+    "1": '"number_inpatient" = 1',
+    "2+": '"number_inpatient" >= 2',
+}
+
+
+def round_rate(rate):
+    """Round a rate to 4 decimals, keeping None (no matching rows) as None."""
+    return None if rate is None else round(rate, 4)
+
+
 def normalize_columns(columns):
     """Replace "-" with "_" so every column name works in SQL."""
     return [str(c).replace("-", "_") for c in columns]
@@ -162,3 +174,43 @@ class EncounterStorage:
             return results
         finally:
             connection.close()
+
+    def cohort_stats(self, age=None, admission_type_id=None, prior_inpatient=None, gender=None):
+        """Size and 30-day readmission rate of the encounters matching the filters.
+
+        Filters left as None are ignored. prior_inpatient is a bucket: "0", "1"
+        or "2+". Needs processed data (the readmitted_30 column).
+        Rates are None when no encounter matches.
+        """
+        where = []
+        params = []
+        if age is not None:
+            where.append('"age" = ?')
+            params.append(age)
+        if admission_type_id is not None:
+            where.append('"admission_type_id" = ?')
+            params.append(admission_type_id)
+        if gender is not None:
+            where.append('"gender" = ?')
+            params.append(gender)
+        if prior_inpatient is not None:
+            where.append(PRIOR_INPATIENT_SQL[prior_inpatient])
+
+        cohort_sql = f'SELECT COUNT(*) AS n, AVG("readmitted_30") AS rate FROM {TABLE}'
+        if where:
+            cohort_sql += " WHERE " + " AND ".join(where)
+        overall_sql = f'SELECT AVG("readmitted_30") AS rate FROM {TABLE}'
+
+        connection = get_connection(self.db_path)
+        try:
+            cohort = connection.execute(cohort_sql, params).fetchone()
+            overall = connection.execute(overall_sql).fetchone()
+        finally:
+            connection.close()
+
+        logger.debug(f"Cohort {where} {params}: {cohort['n']} encounters")
+        return {
+            "cohort_size": cohort["n"],
+            "cohort_readmission_rate": round_rate(cohort["rate"]),
+            "overall_readmission_rate": round_rate(overall["rate"]),
+        }
