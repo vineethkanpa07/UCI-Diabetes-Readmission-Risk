@@ -135,3 +135,14 @@ def test_cohort_on_real_processed_data(client, sample_csv_bytes):
         for bucket in ["0", "1", "2+"]
     ]
     assert sum(sizes) == 16
+
+
+@pytest.mark.parametrize("path", ["/static/cohort.html", "/static/cohort.js", "/static/cohort.css"])
+def test_cohort_page_files_are_served(client, path):
+    assert client.get(path).status_code == 200
+
+
+def test_cohort_page_has_panel(client):
+    page = client.get("/static/cohort.html").text
+    assert 'id="cohort-panel"' in page
+    assert "cohort.js" in page

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Similar Patients</title>
+  <link rel="stylesheet" href="cohort.css">
+  <style>
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      background: #f8fafc;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+  </style>
+</head>
+<body>
+  <section id="cohort-panel">
+    <h2 class="cohort-title">Similar patients</h2>
+    <p class="cohort-intro">30-day readmission rate of patients like this one, compared with all patients.</p>
+
+    <form id="cohort-form" class="cohort-form">
+      <label>Age
+        <select id="cohort-age" name="age"></select>
+      </label>
+      <label>Admission type
+        <select id="cohort-admission" name="admission_type_id"></select>
+      </label>
+      <label>Prior inpatient stays
+        <select id="cohort-prior" name="prior_inpatient"></select>
+      </label>
+      <label>Gender
+        <select id="cohort-gender" name="gender"></select>
+      </label>
+      <button type="submit" class="cohort-button">Compare</button>
+    </form>
+
+    <p id="cohort-message" class="cohort-message" hidden></p>
+    <div id="cohort-chart-box" class="cohort-chart-box" hidden>
+      <canvas id="cohort-chart" aria-label="Readmission rate of similar patients compared with all patients" role="img"></canvas>
+    </div>
+    <p id="cohort-summary" class="cohort-summary"></p>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="cohort.js"></script>
+</body>
+</html>

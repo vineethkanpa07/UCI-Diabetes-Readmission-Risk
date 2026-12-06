@@ -5,6 +5,7 @@ from typing import Optional, Any
 
 import pandas as pd
 from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from fastapi.staticfiles import StaticFiles
 
 from data_pipeline import create_cleaning_report, process_data, read_encounters_csv, validate_dataframe
 from src import (
@@ -49,6 +50,7 @@ logger = logging.getLogger(__name__)
 
 app = FastAPI(title="Diabetes Readmission Data API", version="1.0.0")
 app.middleware("http")(log_requests)
+app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 
 storage = EncounterStorage()
 cache = EncounterCache()
