@@ -135,3 +135,19 @@ class ThresholdResponse(BaseModel):
     test_patients: int
     readmitted: int  # test patients who were really readmitted
     models: dict[str, ThresholdCounts]
+
+
+Gender = Literal["Female", "Male"]
+
+PriorInpatient = Literal["0", "1", "2+"]
+
+MIN_COHORT_SIZE = 30
+
+
+class CohortResponse(BaseModel):
+    filters: dict
+    cohort_size: int
+    cohort_readmission_rate: Optional[float]
+    overall_readmission_rate: Optional[float]
+    small_cohort: bool
+    cache_hit: bool
