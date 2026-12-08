@@ -33,6 +33,11 @@ NUMERIC_COLUMNS = [
 ]
 
 
+# The columns /encounters/lookup shows for each patient in the pick list.
+LOOKUP_COLUMNS = [
+    "encounter_id", "age", "gender", "admission_type_id", "number_inpatient", "readmitted",
+]
+
 PRIOR_INPATIENT_SQL = {
     "0": '"number_inpatient" = 0',
     "1": '"number_inpatient" = 1',
@@ -174,6 +179,65 @@ class EncounterStorage:
             return results
         finally:
             connection.close()
+
+    def get_encounter(self, encounter_id):
+        """Return one stored encounter as a dict, or None if it isn't stored."""
+        if "encounter_id" not in self.columns():
+            return None
+        connection = get_connection(self.db_path)
+        try:
+            row = connection.execute(
+                f'SELECT * FROM {TABLE} WHERE "encounter_id" = ?', (encounter_id,)
+            ).fetchone()
+        finally:
+            connection.close()
+
+        if row is None:
+            return None
+        encounter = dict(row)
+        encounter.pop("id")  # the table's row number, not part of the data
+        return encounter
+
+    def lookup_encounters(self, age=None, gender=None, admission_type_id=None,
+                          prior_inpatient=None, readmitted=None):
+        """Return a short summary of every encounter matching the filters.
+
+        Filters left as None are ignored. prior_inpatient is a bucket: "0", "1"
+        or "2+" (same as /cohort). Rows are ordered by encounter_id. There is
+        no limit here because main.py may still drop rows (test set only)
+        before cutting the list down.
+        """
+        where = []
+        params = []
+        if age is not None:
+            where.append('"age" = ?')
+            params.append(age)
+        if gender is not None:
+            where.append('"gender" = ?')
+            params.append(gender)
+        if admission_type_id is not None:
+            where.append('"admission_type_id" = ?')
+            params.append(admission_type_id)
+        if readmitted is not None:
+            where.append('"readmitted" = ?')
+            params.append(readmitted)
+        if prior_inpatient is not None:
+            where.append(PRIOR_INPATIENT_SQL[prior_inpatient])
+
+        selected = ", ".join(f'"{c}"' for c in LOOKUP_COLUMNS)
+        sql = f"SELECT {selected} FROM {TABLE}"
+        if where:
+            sql += " WHERE " + " AND ".join(where)
+        sql += ' ORDER BY "encounter_id"'
+
+        connection = get_connection(self.db_path)
+        try:
+            rows = connection.execute(sql, params).fetchall()
+        finally:
+            connection.close()
+
+        logger.debug(f"Lookup {where} {params}: {len(rows)} encounters")
+        return [dict(row) for row in rows]
 
     def cohort_stats(self, age=None, admission_type_id=None, prior_inpatient=None, gender=None):
         """Size and 30-day readmission rate of the encounters matching the filters.

@@ -22,6 +22,7 @@ from src import (
     TrainingReport,
     setup_logging,
 )
+from src.labels import ID_COLUMNS, id_label, load_id_labels
 from src.metrics import model_metrics, threshold_counts
 from src.middleware import log_requests
 from src.models import (
@@ -29,8 +30,10 @@ from src.models import (
     AgeGroup,
     CohortResponse,
     Gender,
+    LookupResponse,
     MetricsResponse,
     PriorInpatient,
+    Readmitted,
     ThresholdResponse,
 )
 from src.risk_model import (
@@ -57,6 +60,10 @@ cache = EncounterCache()
 
 # Where /train saves the model. Tests point this at a temporary folder.
 MODEL_PATH = Path("models/risk_model.joblib")
+
+# Readable names for the id columns, e.g. admission_type_id 1 -> "Emergency".
+# The file never changes, so it is read once when the app starts.
+ID_LABELS = load_id_labels()
 
 
 @app.get("/health", response_model=HealthResponse)
@@ -208,6 +215,106 @@ def process_encounters(config: ProcessConfig = ProcessConfig()):
         "validation_rows_removed": rows_removed_by_validation,
         "cleaning_report": report,
     }
+
+
+# --- Rohan: patient lookup ---
+
+def get_test_encounter_ids():
+    """Return the set of encounter_ids /train held out for testing.
+
+    Returns None if there is no trained model yet (or it was saved by an older
+    version without the list), so callers can tell "no model" apart from
+    "not in the test set".
+    """
+    try:
+        saved = load_model(MODEL_PATH)
+    except FileNotFoundError:
+        return None
+    ids = saved.get("test_encounter_ids")
+    return None if ids is None else set(ids)
+
+
+def require_encounters():
+    """Raise a 400 error if nothing has been uploaded yet."""
+    if storage.count_encounters() == 0:
+        logger.warning("Lookup requested before any encounters were uploaded")
+        raise HTTPException(status_code=400, detail="No encounters stored; call /upload first")
+
+
+# This route has to come before /encounters/{encounter_id}. Otherwise FastAPI
+# would try to read "lookup" as an encounter id.
+@app.get("/encounters/lookup", response_model=LookupResponse)
+def lookup_encounters(
+    age: Optional[AgeGroup] = Query(default=None, examples=["[70-80)"]),
+    gender: Optional[Gender] = None,
+    admission_type_id: Optional[int] = Query(
+        default=None, ge=1, le=8, description="1 Emergency, 2 Urgent, 3 Elective, ... (IDS_mapping.csv)"
+    ),
+    prior_inpatient: Optional[PriorInpatient] = Query(
+        default=None, description="Hospital stays in the year before: 0, 1 or 2+"
+    ),
+    readmitted: Optional[Readmitted] = Query(default=None, description="The real outcome: NO, >30 or <30"),
+    test_set_only: bool = Query(
+        default=False, description="Only show patients the model was not trained on"
+    ),
+    limit: int = Query(default=10, ge=1, le=50),
+):
+    """Return a short list of patients matching the filters, to pick one from.
+
+    Each row says whether the patient is in the model's test set (in_test_set),
+    so their risk score is a fair test. in_test_set is null before /train.
+    """
+    require_encounters()
+
+    test_ids = get_test_encounter_ids()
+    if test_set_only and test_ids is None:
+        logger.warning("Test-set lookup requested before a model was trained")
+        raise HTTPException(status_code=400, detail="No trained model; call /train first")
+
+    rows = storage.lookup_encounters(
+        age=age,
+        gender=gender,
+        admission_type_id=admission_type_id,
+        prior_inpatient=prior_inpatient,
+        readmitted=readmitted,
+    )
+    for row in rows:
+        row["in_test_set"] = None if test_ids is None else row["encounter_id"] in test_ids
+    if test_set_only:
+        rows = [row for row in rows if row["in_test_set"]]
+
+    shown = rows[:limit]
+    for row in shown:
+        row["admission_type"] = id_label(ID_LABELS, "admission_type_id", row["admission_type_id"])
+
+    logger.info(f"Lookup returned {len(shown)} of {len(rows)} matching encounters")
+    return {"total_matches": len(rows), "data": shown}
+
+
+@app.get("/encounters/{encounter_id}", response_model=dict)
+def get_encounter(encounter_id: int):
+    """Return one stored encounter, with readable names for its id columns.
+
+    The ID must be a positive whole number; an ID that isn't stored returns 404.
+    """
+    if encounter_id <= 0:
+        logger.warning(f"Rejected encounter id {encounter_id}")
+        raise HTTPException(status_code=400, detail="encounter_id must be a positive integer")
+    require_encounters()
+
+    encounter = storage.get_encounter(encounter_id)
+    if encounter is None:
+        logger.warning(f"Encounter {encounter_id} not found")
+        raise HTTPException(status_code=404, detail=f"Encounter {encounter_id} not found")
+
+    encounter["labels"] = {
+        column: id_label(ID_LABELS, column, encounter.get(column)) for column in ID_COLUMNS
+    }
+    test_ids = get_test_encounter_ids()
+    encounter["in_test_set"] = None if test_ids is None else encounter_id in test_ids
+
+    logger.info(f"Returned encounter {encounter_id}")
+    return encounter
 
 
 @app.get("/cohort", response_model=CohortResponse)
