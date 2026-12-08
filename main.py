@@ -22,7 +22,7 @@ from src import (
     TrainingReport,
     setup_logging,
 )
-from src.metrics import model_metrics, threshold_counts
+from src.metrics import model_metrics, range_counts, threshold_counts
 from src.middleware import log_requests
 from src.models import (
     MIN_COHORT_SIZE,
@@ -31,6 +31,7 @@ from src.models import (
     Gender,
     MetricsResponse,
     PriorInpatient,
+    RangeResponse,
     ThresholdResponse,
 )
 from src.risk_model import (
@@ -342,5 +343,31 @@ def get_threshold(t: float = Query(default=0.5, ge=0, le=1)):
         "threshold": t,
         "test_patients": len(table),
         "readmitted": int((table["actual"] == 1).sum()),
+        "models": counts,
+    }
+
+
+@app.get("/metrics/range", response_model=RangeResponse)
+def get_range(
+    low: float = Query(default=0.4, ge=0, le=1),
+    high: float = Query(default=0.6, ge=0, le=1),
+):
+    """Return how many test patients each model scores between low and high,
+    and how many of them were really readmitted.
+
+    A patient is in the range when low <= score < high (high = 1 includes 1).
+    Both must be between 0 and 1, and low can't be bigger than high.
+    """
+    if low > high:
+        logger.warning(f"Rejected range with low {low} > high {high}")
+        raise HTTPException(status_code=400, detail="low must be less than or equal to high")
+
+    table = get_test_table()
+    counts = {name: range_counts(table, name, low, high) for name in MODEL_NAMES}
+    logger.info(f"Range {low}-{high}: {counts}")
+    return {
+        "low": low,
+        "high": high,
+        "test_patients": len(table),
         "models": counts,
     }

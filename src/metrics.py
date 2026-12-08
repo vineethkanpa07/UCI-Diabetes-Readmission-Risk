@@ -30,6 +30,31 @@ def threshold_counts(table, name, t):
     }
 
 
+def range_counts(table, name, low, high):
+    """How many test patients have a score in [low, high), and how many of them
+    were really readmitted.
+
+    low is included and high is not, so bands like 0-0.4, 0.4-0.6 and 0.6-1
+    never overlap. The one exception: when high is 1, a score of exactly 1 is
+    included, so the top band still covers every score.
+    """
+    if high >= 1:
+        in_range = table[name] >= low
+    else:
+        in_range = (table[name] >= low) & (table[name] < high)
+
+    patients = int(in_range.sum())
+    readmitted = int((in_range & (table["actual"] == 1)).sum())
+
+    return {
+        "patients": patients,
+        "readmitted": readmitted,
+        # share of the patients in this range who were really readmitted
+        # (None when no patients fall in the range)
+        "readmission_rate": round(readmitted / patients, 4) if patients else None,
+    }
+
+
 def curve_points(table, name):
     """Points for the ROC and PR curves, one per threshold in CURVE_THRESHOLDS.
 
