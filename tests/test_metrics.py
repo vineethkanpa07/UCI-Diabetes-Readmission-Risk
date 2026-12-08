@@ -2,7 +2,7 @@ import pandas as pd
 import pytest
 
 import main
-from src.metrics import threshold_counts
+from src.metrics import range_counts, threshold_counts
 from src.risk_model import MODEL_NAMES
 
 # A tiny made-up table so the counts are easy to check by hand:
@@ -81,3 +81,51 @@ def test_threshold_endpoint(client, trained):
 @pytest.mark.parametrize("t", [-0.1, 1.5])
 def test_threshold_out_of_range(client, trained, t):
     assert client.get(f"/metrics/threshold?t={t}").status_code == 422
+
+
+def test_range_counts():
+    # logistic regression scores: 0.9 (readmitted), 0.3 (readmitted), 0.6, 0.1
+    # 0.3 <= score < 0.7 holds patients 2 and 3; only patient 2 was readmitted
+    assert range_counts(TABLE, "logistic_regression", 0.3, 0.7) == {
+        "patients": 2, "readmitted": 1, "readmission_rate": 0.5,
+    }
+
+
+def test_range_edges():
+    # low is included, high is not: 0.6 is in [0.6, 0.9) but not in [0.3, 0.6)
+    assert range_counts(TABLE, "logistic_regression", 0.6, 0.9)["patients"] == 1
+    assert range_counts(TABLE, "logistic_regression", 0.3, 0.6)["patients"] == 1
+    # the bands 0-0.4, 0.4-0.6, 0.6-1 cover every patient exactly once
+    bands = [(0, 0.4), (0.4, 0.6), (0.6, 1)]
+    total = sum(range_counts(TABLE, "logistic_regression", lo, hi)["patients"] for lo, hi in bands)
+    assert total == len(TABLE)
+
+
+def test_range_empty():
+    # nobody scores between 0.4 and 0.5, so there is no rate
+    assert range_counts(TABLE, "logistic_regression", 0.4, 0.5) == {
+        "patients": 0, "readmitted": 0, "readmission_rate": None,
+    }
+
+
+def test_range_endpoint(client, trained):
+    response = client.get("/metrics/range?low=0&high=1")
+    assert response.status_code == 200
+    body = response.json()
+    # 0 to 1 covers every test patient
+    for counts in body["models"].values():
+        assert counts["patients"] == body["test_patients"]
+
+
+def test_range_low_above_high(client, trained):
+    response = client.get("/metrics/range?low=0.7&high=0.3")
+    assert response.status_code == 400
+
+
+@pytest.mark.parametrize("query", ["low=-0.1&high=0.5", "low=0.2&high=1.5"])
+def test_range_out_of_bounds(client, trained, query):
+    assert client.get(f"/metrics/range?{query}").status_code == 422
+
+
+def test_range_without_model(client, model_path):
+    assert client.get("/metrics/range").status_code == 400
