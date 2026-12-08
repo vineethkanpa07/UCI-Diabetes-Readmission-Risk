@@ -283,22 +283,24 @@ def train():
 
 @app.post("/predict", response_model=RiskPrediction)
 def predict(patient: PatientFeatures):
-    """Return one patient's readmission risk score and level (low/medium/high)."""
+    """Return one patient's readmission risk score, level (low/medium/high) and
+    the columns that raised their risk the most."""
     try:
         saved = load_model(MODEL_PATH)
     except FileNotFoundError:
         logger.warning("Prediction requested before a model was trained")
         raise HTTPException(status_code=400, detail="No trained model; call /train first")
 
-    # A model saved before the features changed can't read the new ones.
-    if saved["features"] != FEATURES:
+    # A model saved by an older version can't read the new features or explain
+    # its predictions.
+    if saved["features"] != FEATURES or "typical_patient" not in saved:
         logger.warning(f"Saved model uses old features {saved['features']}")
         raise HTTPException(
             status_code=400, detail="The saved model is out of date; call /train again"
         )
 
     prediction = predict_risk(saved, patient.model_dump())
-    logger.info(f"Predicted {prediction}")
+    logger.info(f"Predicted {prediction['risk_score']} ({prediction['risk_level']})")
     return prediction
 
 
