@@ -129,3 +129,15 @@ def test_range_out_of_bounds(client, trained, query):
 
 def test_range_without_model(client, model_path):
     assert client.get("/metrics/range").status_code == 400
+
+
+@pytest.mark.parametrize("path", ["/static/metrics.html", "/static/metrics.js", "/static/metrics.css"])
+def test_metrics_page_files(client, path):
+    assert client.get(path).status_code == 200
+
+
+def test_metrics_page_has_slider_and_charts(client):
+    page = client.get("/static/metrics.html").text
+    assert 'id="threshold-slider"' in page
+    for chart in ["roc-chart", "pr-chart", "calibration-chart"]:
+        assert f'id="{chart}"' in page

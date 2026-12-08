@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Model Performance</title>
+  <link rel="stylesheet" href="metrics.css">
+  <style>
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      background: #f8fafc;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+  </style>
+</head>
+<body>
+  <section id="metrics-panel">
+    <h2 class="metrics-title">Model performance</h2>
+    <p class="metrics-intro">How well each model finds patients readmitted within 30 days, on test patients the models never trained on.</p>
+
+    <p id="metrics-message" class="metrics-message" hidden></p>
+    <p id="metrics-summary" class="metrics-summary"></p>
+
+    <h3 class="metrics-heading">Threshold</h3>
+    <p class="metrics-intro">Patients with a risk score at or above the threshold get flagged.</p>
+    <label class="metrics-slider">
+      <span>Threshold: <strong id="threshold-value">0.50</strong></span>
+      <input id="threshold-slider" type="range" min="0" max="1" step="0.05" value="0.5">
+    </label>
+    <table class="metrics-table">
+      <thead>
+        <tr><th>Model</th><th>Flagged</th><th>Caught</th><th>Missed</th><th>False alarms</th></tr>
+      </thead>
+      <tbody id="threshold-rows"></tbody>
+    </table>
+
+    <label class="metrics-patient">Patient's risk score (from /predict)
+      <input id="patient-score" type="number" min="0" max="1" step="0.01" placeholder="e.g. 0.62">
+    </label>
+    <p id="patient-flag" class="metrics-flag"></p>
+
+    <h3 class="metrics-heading">ROC curve</h3>
+    <div class="metrics-chart-box"><canvas id="roc-chart" role="img" aria-label="ROC curve for both models"></canvas></div>
+
+    <h3 class="metrics-heading">Precision-recall curve</h3>
+    <div class="metrics-chart-box"><canvas id="pr-chart" role="img" aria-label="Precision-recall curve for both models"></canvas></div>
+
+    <h3 class="metrics-heading">Calibration</h3>
+    <p class="metrics-intro">If the scores were true probabilities, the points would sit on the dashed line. Ours sit below it: the scores run high.</p>
+    <div class="metrics-chart-box"><canvas id="calibration-chart" role="img" aria-label="Calibration chart for both models"></canvas></div>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="metrics.js"></script>
+</body>
+</html>
