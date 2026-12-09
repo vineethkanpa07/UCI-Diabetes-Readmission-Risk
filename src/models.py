@@ -137,6 +137,19 @@ class ThresholdResponse(BaseModel):
     models: dict[str, ThresholdCounts]
 
 
+
+class RangeCounts(BaseModel):
+    patients: int
+    readmitted: int
+    readmission_rate: Optional[float]  # None when no patients are in the range
+
+
+class RangeResponse(BaseModel):
+    low: float
+    high: float
+    test_patients: int
+    models: dict[str, RangeCounts]
+
 Gender = Literal["Female", "Male"]
 
 PriorInpatient = Literal["0", "1", "2+"]

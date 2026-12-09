@@ -1,0 +1,95 @@
+#metrics-panel {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 20px 24px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  color: #0f172a;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+#metrics-panel .metrics-title {
+  margin: 0 0 4px;
+  font-size: 1.25rem;
+}
+
+#metrics-panel .metrics-heading {
+  margin: 24px 0 4px;
+  font-size: 1rem;
+}
+
+#metrics-panel .metrics-intro {
+  margin: 0 0 12px;
+  color: #475569;
+  font-size: 0.9rem;
+}
+
+#metrics-panel .metrics-summary {
+  font-size: 0.9rem;
+}
+
+#metrics-panel .metrics-slider,
+#metrics-panel .metrics-patient {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+#metrics-panel input[type="number"] {
+  max-width: 140px;
+  padding: 6px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 400;
+}
+
+#metrics-panel .metrics-table {
+  width: 100%;
+  margin-bottom: 16px;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+#metrics-panel .metrics-table th,
+#metrics-panel .metrics-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: right;
+}
+
+#metrics-panel .metrics-table th:first-child,
+#metrics-panel .metrics-table td:first-child {
+  text-align: left;
+}
+
+#metrics-panel .metrics-chart-box {
+  position: relative;
+  height: 300px;
+}
+
+#metrics-panel .metrics-flag-yes {
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+#metrics-panel .metrics-flag-no {
+  color: #15803d;
+  font-weight: 600;
+}
+
+#metrics-panel .metrics-message {
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
+
+#metrics-panel .metrics-message-error {
+  background: #fef2f2;
+  color: #b91c1c;
+}
