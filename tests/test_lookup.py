@@ -24,7 +24,9 @@ def lookup_storage(test_storage):
     return test_storage
 
 
-@pytest.fixture
+# autouse: every test here gets its own empty model folder, so a model you
+# trained locally (models/risk_model.joblib) can't change the results.
+@pytest.fixture(autouse=True)
 def model_path(tmp_path, monkeypatch):
     path = tmp_path / "models" / "risk_model.joblib"
     monkeypatch.setattr(main, "MODEL_PATH", path)
