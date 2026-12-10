@@ -4,6 +4,10 @@ import pytest
 
 import main
 from src.risk_model import (
+    FEATURES,
+    HIGH_CUTOFF,
+    LOW_CUTOFF,
+    MIN_EFFECT,
     MODEL_NAMES,
     age_to_number,
     load_model,
@@ -103,3 +107,101 @@ def test_load_test_predictions_old_file(model_path):
     save_model({"model": None, "features": ["age"]}, model_path)
     with pytest.raises(KeyError):
         load_test_predictions(model_path)
+
+
+def test_train_with_old_database(client, test_storage, model_path):
+    # a table without the id column, like the data/diabetes.db the old app made
+    connection = sqlite3.connect(test_storage.db_path)
+    connection.execute("DROP TABLE encounters")
+    connection.execute("CREATE TABLE encounters (encounter_id INTEGER, readmitted_30 INTEGER)")
+    connection.commit()
+    connection.close()
+
+    response = client.post("/train")
+    assert response.status_code == 400  # not 500
+    assert "older version" in response.json()["detail"]
+
+
+# ---------- /predict ----------
+
+@pytest.fixture
+def trained(client, uploaded_encounters, model_path):
+    """Upload, process and train on the 20-row sample, then return the saved model."""
+    client.post("/encounters/process")
+    client.post("/train")
+    return load_model(model_path)
+
+
+def test_risk_level():
+    assert risk_level(0) == "low"
+    assert risk_level(LOW_CUTOFF - 0.01) == "low"
+    assert risk_level(LOW_CUTOFF) == "medium"  # a score on a cutoff goes up a level
+    assert risk_level(HIGH_CUTOFF - 0.01) == "medium"
+    assert risk_level(HIGH_CUTOFF) == "high"
+    assert risk_level(1) == "high"
+
+
+def test_predict_without_model(client, model_path):
+    response = client.post("/predict", json=PATIENT)
+    assert response.status_code == 400
+    assert "/train" in response.json()["detail"]
+
+
+def test_predict_after_training(client, trained):
+    response = client.post("/predict", json=PATIENT)
+    assert response.status_code == 200
+    body = response.json()
+    assert 0 <= body["risk_score"] <= 1
+    assert body["risk_level"] == risk_level(body["risk_score"])
+
+
+def test_predict_rejects_bad_input(client, model_path):
+    bad_age = {**PATIENT, "age": "75"}
+    assert client.post("/predict", json=bad_age).status_code == 422
+    negative_visits = {**PATIENT, "number_inpatient": -1}
+    assert client.post("/predict", json=negative_visits).status_code == 422
+    missing_column = {k: v for k, v in PATIENT.items() if k != "discharge_disposition_id"}
+    assert client.post("/predict", json=missing_column).status_code == 422
+
+
+def test_predict_with_outdated_model(client, model_path):
+    # a model file saved before discharge_disposition_id was added
+    save_model({"model": None, "features": ["age"]}, model_path)
+    response = client.post("/predict", json=PATIENT)
+    assert response.status_code == 400
+    assert "out of date" in response.json()["detail"]
+
+
+def test_predict_with_model_saved_before_explanations(client, trained, model_path):
+    # same features, but saved before typical_patient was added
+    del trained["typical_patient"]
+    save_model(trained, model_path)
+    response = client.post("/predict", json=PATIENT)
+    assert response.status_code == 400
+    assert "out of date" in response.json()["detail"]
+
+
+def test_typical_patient_saved(trained):
+    typical = trained["typical_patient"]
+    assert set(typical) == set(FEATURES)
+    assert typical["age"].startswith("[")  # stored like the data, e.g. "[70-80)"
+
+
+def test_predict_top_factors(client, trained):
+    body = client.post("/predict", json=PATIENT).json()
+    factors = body["top_factors"]
+
+    assert len(factors) <= 3
+    effects = [factor["effect"] for factor in factors]
+    assert effects == sorted(effects, reverse=True)  # biggest first
+    for factor in factors:
+        assert factor["effect"] >= MIN_EFFECT  # only columns that clearly raised the risk
+        assert factor["feature"] in FEATURES
+        assert factor["value"] == PATIENT[factor["feature"]]
+        assert factor["value"] != factor["typical_value"]
+
+
+def test_typical_patient_has_no_factors(client, trained):
+    # nothing differs from a typical patient, so nothing raised the risk
+    body = client.post("/predict", json=trained["typical_patient"]).json()
+    assert body["top_factors"] == []

@@ -34,6 +34,19 @@ CATEGORY_FEATURES = ["discharge_disposition_id"]
 
 FEATURES = NUMBER_FEATURES + CATEGORY_FEATURES
 
+# Plain-English names for /predict's explanation of what raised a patient's risk.
+FEATURE_LABELS = {
+    "age": "Age",
+    "time_in_hospital": "Days in hospital",
+    "num_lab_procedures": "Lab tests",
+    "num_medications": "Medications",
+    "number_outpatient": "Outpatient visits in the past year",
+    "number_emergency": "Emergency visits in the past year",
+    "number_inpatient": "Hospital stays in the past year",
+    "number_diagnoses": "Number of diagnoses",
+    "discharge_disposition_id": "Where the patient went after the hospital",
+}
+
 # The column the model learns to predict: 1 = readmitted within 30 days, 0 = not.
 TARGET = "readmitted_30"
 
@@ -41,9 +54,18 @@ TARGET = "readmitted_30"
 # test_predictions table.
 MODEL_NAMES = ["logistic_regression", "gradient_boosting"]
 
-# Placeholder cutoffs for the risk level; to be picked from the test set later.
+# Cutoffs for the risk level, picked from the 13,998 test patients (logistic
+# regression). The overall 30-day readmission rate is 9.0%.
+#   low    score < 0.40           29% of patients, 5.2% readmitted (0.6x average)
+#   medium 0.40 <= score < 0.60   58% of patients, 8.7% readmitted (1.0x average)
+#   high   score >= 0.60          13% of patients, 18.7% readmitted (2.1x average)
+# So "medium" means about average risk and "high" means about twice the average.
 LOW_CUTOFF = 0.4
 HIGH_CUTOFF = 0.6
+
+# /predict only lists a factor if it moves the score by at least this much;
+# smaller effects (like 45 lab tests vs. a typical 44) are just noise.
+MIN_EFFECT = 0.01
 
 
 def age_to_number(age):
@@ -63,6 +85,23 @@ def prepare_features(df):
     return feature_table(df), df[TARGET]
 
 
+def typical_patient(df):
+    """Return the most typical value of each feature in df.
+
+    Number columns use the median (the middle value); age and the discharge
+    destination use the most common value. /predict compares a patient with
+    this to explain what raised their risk.
+    """
+    typical = {}
+    for column in FEATURES:
+        if column in NUMBER_FEATURES and column != "age":
+            typical[column] = int(df[column].median())
+        else:
+            typical[column] = df[column].mode()[0]
+    # turn numpy numbers into plain Python ones so they show up cleanly in JSON
+    return {column: value.item() if hasattr(value, "item") else value for column, value in typical.items()}
+
+
 def train_model(df):
     """Split the patients 80/20, train two models on the 80% and score them on the 20%.
 
@@ -71,6 +110,8 @@ def train_model(df):
       test_encounter_ids: the patients held out for testing (never trained on)
       test_predictions: one row per test patient with the real outcome and
         both models' scores (what /metrics needs)
+      typical_patient: the typical value of each feature among the training
+        patients (used to explain predictions)
       report: the scores
     """
     X, y = prepare_features(df)
@@ -135,6 +176,8 @@ def train_model(df):
         "features": FEATURES,
         "test_encounter_ids": test_predictions["encounter_id"].tolist(),
         "test_predictions": test_predictions,
+        # from the training patients only, so the test patients stay unseen
+        "typical_patient": typical_patient(df.loc[X_train.index]),
         "report": report,
     }
 
@@ -177,12 +220,48 @@ def risk_level(score):
     return "high"
 
 
+def score_patient(model, patient):
+    """Return the model's risk score for one patient (a dict with one value per feature)."""
+    # The model expects a table, so make a table with one row.
+    X = feature_table(pd.DataFrame([patient]))
+    return float(model.predict_proba(X)[0, 1])
+
+
+def top_factors(saved, patient, score, how_many=3):
+    """Return the columns that raised this patient's risk the most.
+
+    "What if" test: for each column, swap in the typical patient's value and
+    rescore. If the score drops, this patient's value for that column raised
+    their risk, by the size of the drop.
+    """
+    typical = saved["typical_patient"]
+    factors = []
+    for column in FEATURES:
+        if patient[column] == typical[column]:
+            continue  # same as a typical patient, so it can't explain anything
+        what_if = {**patient, column: typical[column]}
+        effect = score - score_patient(saved["model"], what_if)
+        if effect >= MIN_EFFECT:
+            factors.append({
+                "feature": column,
+                "label": FEATURE_LABELS[column],
+                "value": patient[column],
+                "typical_value": typical[column],
+                "effect": round(effect, 4),
+            })
+    # biggest effect first, then keep the top few
+    factors.sort(key=lambda factor: factor["effect"], reverse=True)
+    return factors[:how_many]
+
+
 def predict_risk(saved, patient):
-    """Return the risk score and level for one patient.
+    """Return the risk score, level and top risk factors for one patient.
 
     saved: the dict from load_model. patient: a dict with one value per feature.
     """
-    # The model expects a table, so make a table with one row.
-    X = feature_table(pd.DataFrame([patient]))
-    score = float(saved["model"].predict_proba(X)[0, 1])
-    return {"risk_score": round(score, 4), "risk_level": risk_level(score)}
+    score = score_patient(saved["model"], patient)
+    return {
+        "risk_score": round(score, 4),
+        "risk_level": risk_level(score),
+        "top_factors": top_factors(saved, patient, score),
+    }

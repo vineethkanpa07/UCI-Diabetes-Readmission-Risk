@@ -104,9 +104,19 @@ class PatientFeatures(BaseModel):
     )
 
 
+class RiskFactor(BaseModel):
+    """One column that raised a patient's risk, compared with a typical patient."""
+    feature: str  # column name, e.g. "number_inpatient"
+    label: str  # plain English, e.g. "Hospital stays in the past year"
+    value: int | str  # this patient's value
+    typical_value: int | str  # a typical patient's value
+    effect: float  # how much lower the score would be with the typical value
+
+
 class RiskPrediction(BaseModel):
     risk_score: float
     risk_level: str
+    top_factors: list[RiskFactor]  # up to 3, biggest effect first; can be empty
 
 
 class ModelMetrics(BaseModel):
