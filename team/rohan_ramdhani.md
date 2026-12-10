@@ -8,3 +8,11 @@ For validation, the id has to be a positive number (400 if not), a text id gives
 Each patient also has in_test_set, which says if /train held them out for testing. If you set test_set_only=true it only shows those patients, so when you get a risk score for them it's on someone the model never trained on.
 
 Tests: tests/test_lookup.py
+
+Feature: Streamlit app (app.py, ui/)
+
+I also made the Streamlit app that puts everyone's features together. It has three tabs: find a patient, risk score and similar patients, and model performance. The sidebar has a button that uploads the data, cleans it and trains the models so you can set it up in one click. When you load a patient in the first tab it fills in the prediction form, the similar patients filters and the "would this patient be flagged" check, so you don't have to type everything in again.
+
+All the calls go through ui/api_client.py over HTTP. If the API sends an error (400/404/422) or isn't running, it shows a readable message instead of crashing.
+
+Tests: tests/test_ui.py (the helper functions, the client against the real API, and the page itself using Streamlit's AppTest)

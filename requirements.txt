@@ -33,6 +33,7 @@ scikit-learn-stubs==0.0.3
 scipy==1.18.1
 sortedcontainers==2.4.0
 starlette==1.10.0
+streamlit==1.68.0
 threadpoolctl==3.8.0
 truststore==0.10.5
 types-PyYAML==6.0.12.20261122
