@@ -218,7 +218,7 @@ def process_encounters(config: ProcessConfig = ProcessConfig()):
     }
 
 
-# --- Rohan: patient lookup ---
+# --- patient lookup ---
 
 def get_test_encounter_ids():
     """Return the encounter ids /train held out for testing, or None if there's no model yet."""
