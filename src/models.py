@@ -166,6 +166,14 @@ PriorInpatient = Literal["0", "1", "2+"]
 
 MIN_COHORT_SIZE = 30
 
+# The values of the readmitted column in diabetic_data.csv.
+Readmitted = Literal["NO", ">30", "<30"]
+
+
+class LookupResponse(BaseModel):
+    total_matches: int  # how many encounters matched, before the limit
+    data: list[dict]  # the first `limit` of them
+
 
 class CohortResponse(BaseModel):
     filters: dict
