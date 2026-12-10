@@ -221,12 +221,7 @@ def process_encounters(config: ProcessConfig = ProcessConfig()):
 # --- Rohan: patient lookup ---
 
 def get_test_encounter_ids():
-    """Return the set of encounter_ids /train held out for testing.
-
-    Returns None if there is no trained model yet (or it was saved by an older
-    version without the list), so callers can tell "no model" apart from
-    "not in the test set".
-    """
+    """Return the encounter ids /train held out for testing, or None if there's no model yet."""
     try:
         saved = load_model(MODEL_PATH)
     except FileNotFoundError:
@@ -242,8 +237,7 @@ def require_encounters():
         raise HTTPException(status_code=400, detail="No encounters stored; call /upload first")
 
 
-# This route has to come before /encounters/{encounter_id}. Otherwise FastAPI
-# would try to read "lookup" as an encounter id.
+# this has to go before /encounters/{encounter_id} or fastapi thinks "lookup" is an id
 @app.get("/encounters/lookup", response_model=LookupResponse)
 def lookup_encounters(
     age: Optional[AgeGroup] = Query(default=None, examples=["[70-80)"]),
@@ -260,11 +254,7 @@ def lookup_encounters(
     ),
     limit: int = Query(default=10, ge=1, le=50),
 ):
-    """Return a short list of patients matching the filters, to pick one from.
-
-    Each row says whether the patient is in the model's test set (in_test_set),
-    so their risk score is a fair test. in_test_set is null before /train.
-    """
+    """Return a short list of patients that match the filters."""
     require_encounters()
 
     test_ids = get_test_encounter_ids()
@@ -294,10 +284,7 @@ def lookup_encounters(
 
 @app.get("/encounters/{encounter_id}", response_model=dict)
 def get_encounter(encounter_id: int):
-    """Return one stored encounter, with readable names for its id columns.
-
-    The ID must be a positive whole number; an ID that isn't stored returns 404.
-    """
+    """Return one stored encounter with readable names for its id columns."""
     if encounter_id <= 0:
         logger.warning(f"Rejected encounter id {encounter_id}")
         raise HTTPException(status_code=400, detail="encounter_id must be a positive integer")

@@ -8,13 +8,9 @@ ID_COLUMNS = ["admission_type_id", "discharge_disposition_id", "admission_source
 
 
 def load_id_labels(path=MAPPING_CSV):
-    """Read IDS_mapping.csv into {column: {id: description}}.
-
-    The file is 3 small tables stacked on top of each other. Each one starts
-    with a "<column>,description" line, and they are separated by "," lines.
-    Some descriptions have commas in them, so csv.reader is used instead of
-    splitting on ",".
-    """
+    """Read IDS_mapping.csv into {column: {id: description}}."""
+    # the file is 3 tables stacked together, each starting with "<column>,description"
+    # using csv.reader since some descriptions have commas in them
     labels = {}
     current = None
     with open(path, newline="", encoding="utf-8-sig") as f:

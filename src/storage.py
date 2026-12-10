@@ -200,13 +200,8 @@ class EncounterStorage:
 
     def lookup_encounters(self, age=None, gender=None, admission_type_id=None,
                           prior_inpatient=None, readmitted=None):
-        """Return a short summary of every encounter matching the filters.
-
-        Filters left as None are ignored. prior_inpatient is a bucket: "0", "1"
-        or "2+" (same as /cohort). Rows are ordered by encounter_id. There is
-        no limit here because main.py may still drop rows (test set only)
-        before cutting the list down.
-        """
+        """Return every encounter matching the filters (None means any)."""
+        # no limit here since main.py still filters to the test set after this
         where = []
         params = []
         if age is not None:
