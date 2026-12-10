@@ -59,22 +59,22 @@ class ApiClient:
     def train(self):
         return self.request("POST", "/train")
 
-    # --- Rohan: patient lookup ---
+    # --- patient lookup ---
     def lookup(self, **filters):
         return self.request("GET", "/encounters/lookup", params=self.without_none(filters))
 
     def get_encounter(self, encounter_id):
         return self.request("GET", f"/encounters/{encounter_id}")
 
-    # --- Tommy: risk prediction ---
+    # --- risk prediction ---
     def predict(self, features):
         return self.request("POST", "/predict", json=features)
 
-    # --- Madhav: similar patients ---
+    # --- similar patients ---
     def cohort(self, **filters):
         return self.request("GET", "/cohort", params=self.without_none(filters))
 
-    # --- Vineeth: model performance ---
+    # --- model performance ---
     def metrics(self):
         return self.request("GET", "/metrics")
 

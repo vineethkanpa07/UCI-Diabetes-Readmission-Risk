@@ -147,7 +147,7 @@ def show_sidebar():
             st.sidebar.error(text)
 
 
-# --- tab 1 (Rohan): find a patient ---
+# --- tab 1: find a patient ---
 
 def show_lookup():
     st.subheader("Find a patient")
@@ -245,7 +245,7 @@ def show_patient_details():
         st.json(patient)
 
 
-# --- tab 2 (Tommy): risk prediction ---
+# --- tab 2: risk prediction ---
 
 def show_prediction():
     st.subheader("Readmission risk")
@@ -305,7 +305,7 @@ def show_risk_result(features):
         st.bar_chart(chart, x="factor", y="effect", horizontal=True)
 
 
-# --- tab 2 (Madhav): similar patients ---
+# --- tab 2: similar patients ---
 
 def show_cohort():
     st.subheader("Similar patients")
@@ -352,7 +352,7 @@ def show_cohort():
     st.caption("Served from the cache" if cohort["cache_hit"] else "Computed fresh (now cached)")
 
 
-# --- tab 3 (Vineeth): threshold and model performance ---
+# --- tab 3: threshold and model performance ---
 
 def show_metrics():
     st.subheader("Model performance")
